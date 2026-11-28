@@ -26,6 +26,21 @@ struct NagSnapshot {
   uint32_t targetFrames;      // count of 0x370 frames observed
   uint32_t lastTargetAgeMs;   // age of last 0x370 frame (0 if none)
 
+  // Gate candidates (read-only diagnostic): which candidate DAS_status ID is
+  // actually present on the tapped bus, and what it decodes to. Helps identify
+  // the right gate ID/bus on a real car without driving transmission.
+  struct GateCandidateView {
+    uint32_t id;
+    bool dbcCited;            // true = layout cited from a DBC; false = assumption
+    bool seen;
+    uint32_t frames;
+    uint32_t lastAgeMs;       // age of its last frame (0 if none)
+    const char* handsOnState; // decoded DAS_autopilotHandsOnState
+    bool nagRequested;
+  };
+  GateCandidateView gateCandidates[3];
+  uint8_t gateCandidateCount;
+
   // Bus.
   CanStats can;
   uint32_t lastFrameAgeMs;    // age of any last received frame (0 if none)

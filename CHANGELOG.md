@@ -19,6 +19,11 @@ All notable changes are documented here. The format is based on
 - Serial CAN sniffer and `tools/can_log_summary.py` to find the Party CAN and
   confirm the gate/target frames.
 - WiFi SoftAP, status web page, `/api/status` and `/api/toggle`.
+- Read-only gate-candidate diagnostic (`src/nag/GateObserver.h`): watches both
+  candidate `DAS_status` IDs (`0x399` DBC-cited and `0x39B` unverified HW4) and
+  reports which appears on the tapped bus and what it decodes to, on
+  `/api/status` and the status page — to help identify the right gate ID/bus on a
+  real car. Diagnostic only; does not drive transmission.
 - GitHub Actions CI (native tests + esp32dev/esp32c6 builds + merged images),
   Pages workflow, issue/PR templates, full docs and the project site.
 

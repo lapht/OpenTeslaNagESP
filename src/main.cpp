@@ -15,6 +15,7 @@
 
 #include "can/CanBus.h"
 #include "config.h"
+#include "nag/GateObserver.h"
 #include "nag/HandsOnState.h"
 #include "nag/NagGate.h"
 #include "nag/NagSnapshot.h"
@@ -26,7 +27,14 @@ static CanBus can;
 static otn::NagGate gate;
 static otn::OrganicTorque torque;
 static otn::SysStatusTx encoder;
+static otn::GateObserver<3> gateObs;
 static WebUi web;
+
+// Candidate DAS_status IDs to watch read-only, so a real car can show which one
+// carries the hands-on request (the TX gate still uses OTN_ID_DAS_STATUS only).
+//   0x399: DBC-cited (model3dbc c56c113). 0x39B: flipper-tesla-fsd HW4, UNVERIFIED.
+static const uint32_t kGateCandidateIds[] = {0x399, 0x39B};
+static const bool kGateCandidateCited[] = {true, false};
 static portMUX_TYPE stateLock = portMUX_INITIALIZER_UNLOCKED;
 
 // Runtime pause switch: starts PAUSED so a freshly flashed device never
@@ -51,6 +59,10 @@ static void canTask(void*) {
   CanFrame f;
   for (;;) {
     if (!can.read(f, 100)) continue;
+
+    portENTER_CRITICAL(&stateLock);
+    gateObs.observe(f.id, f.data, f.dlc, f.timestampMs);
+    portEXIT_CRITICAL(&stateLock);
 
 #if OTN_SERIAL_SNIFFER
     Serial.printf("%10lu %03lX [%u]", (unsigned long)f.timestampMs, (unsigned long)f.id, f.dlc);
@@ -106,6 +118,19 @@ static NagSnapshot buildSnapshot() {
   s.lastTargetAgeMs = targetFrames ? (now - lastTargetMs) : 0;
   s.transmittingNow = transmittingNow;
   s.can = can.stats();
+
+  s.gateCandidateCount = (uint8_t)gateObs.count();
+  for (size_t i = 0; i < gateObs.count() && i < 3; i++) {
+    const otn::GateCandidate& c = gateObs.at(i);
+    auto& v = s.gateCandidates[i];
+    v.id = c.id;
+    v.dbcCited = c.dbcCited;
+    v.seen = c.seen;
+    v.frames = c.frames;
+    v.lastAgeMs = c.seen ? (now - c.lastMs) : 0;
+    v.handsOnState = otn::handsOnName(c.state);
+    v.nagRequested = otn::nagIsRequested(c.state);
+  }
   portEXIT_CRITICAL(&stateLock);
 
   s.handsOnState = otn::handsOnName(hs);
@@ -127,6 +152,9 @@ void setup() {
                 (OTN_TX_ENABLED && OTN_FRAME_SYSSTATUS_SOURCED)
                     ? "TX possible when unpaused and DAS asks"
                     : "TX DISABLED (detector/sniffer only)");
+
+  gateObs.configure(kGateCandidateIds, kGateCandidateCited,
+                    sizeof(kGateCandidateIds) / sizeof(kGateCandidateIds[0]));
 
   if (!can.begin(OTN_CAN_TX_PIN, OTN_CAN_RX_PIN)) {
     Serial.println("[can] TWAI init failed");
