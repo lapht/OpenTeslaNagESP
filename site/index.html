@@ -3,139 +3,218 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenTeslaNagESP — honest, open-source Tesla nag suppressor</title>
-<meta name="description" content="Open-source ESP32 firmware that suppresses the Tesla Autopilot steering-wheel nag by echoing the EPAS hands-on frame on the Party CAN. Nag only, no FSD unlock. Honest about every risk: detectable, can void warranty, may not work.">
+<title>OpenTeslaNagESP: suppress the Tesla Autopilot steering nag with an ESP32</title>
+<meta name="description" content="Open-source ESP32 firmware that suppresses the Tesla Autopilot steering-wheel nag by echoing the EPAS hands-on frame on the Party CAN. Nag only, no FSD unlock. Honest about every risk.">
 <meta property="og:title" content="OpenTeslaNagESP">
-<meta property="og:description" content="Suppress the Tesla steering nag with a cheap ESP32. Nag only. Open source. Honest about every risk.">
+<meta property="og:description" content="Suppress the Tesla steering nag with a cheap ESP32. Nag only. Open source. Honest about every risk: detectable, can void warranty, may not work.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://lapht.github.io/OpenTeslaNagESP/">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%232f6df6' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%232f6df6'/%3E%3Cpath d='M16 16 V5 M16 16 L25 22 M16 16 L7 22' stroke='%232f6df6' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
 <style>
-  :root{ --bg:#f5f6f8; --card:#fff; --fg:#161a1d; --muted:#5f6b76; --line:#e4e8ec;
-         --accent:#2563eb; --bad:#c0392b; --warnbg:#fff4f4; --maxw:760px; }
-  @media (prefers-color-scheme: dark){
-    :root{ --bg:#0e1013; --card:#181b1f; --fg:#e8eaed; --muted:#9aa4af; --line:#272c31;
-           --accent:#6ea8fe; --bad:#f87171; --warnbg:#231415; } }
-  *{box-sizing:border-box} html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--fg);
-       font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 16px}
-  header{padding:40px 0 10px;text-align:center}
-  header h1{font-size:2rem;margin:.2em 0}
-  header .tag{color:var(--muted);font-size:1.05rem}
-  .pills{margin:14px 0}
-  .pill{display:inline-block;font-size:.78rem;border:1px solid var(--line);border-radius:999px;
-        padding:3px 10px;margin:2px;color:var(--muted)}
-  .warn{background:var(--warnbg);border:1px solid var(--bad);border-radius:14px;padding:16px 18px;margin:18px 0}
-  .warn h2{margin:.1em 0 .4em;color:var(--bad);font-size:1.05rem}
-  .warn ul{margin:.3em 0 0;padding-left:1.2em} .warn li{margin:.25em 0}
-  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
-  section h2{margin-top:0;font-size:1.2rem}
-  a{color:var(--accent)} code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px;font-size:.9em}
-  pre{background:rgba(127,127,127,.12);padding:12px;border-radius:10px;overflow:auto;font-size:.85rem}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media(max-width:560px){.grid{grid-template-columns:1fr}}
-  .status{border-left:4px solid var(--bad)}
-  img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
-  .btn{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:10px 16px;
-       text-decoration:none;font-weight:600}
-  footer{color:var(--muted);font-size:.8rem;text-align:center;padding:28px 0 40px}
-  .muted{color:var(--muted)}
+  :root {
+    --bg:#f5f6f8; --surface:#ffffff; --fg:#14161b; --muted:#5d6475; --line:#e3e6ec;
+    --accent:#1f6feb; --accent-fg:#ffffff; --code:#eef0f4;
+    --bad:#c0392b; --bad-bg:#fff4f3; --bad-fg:#8f2a1e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0f1115; --surface:#181b22; --fg:#e8eaf0; --muted:#8a91a3; --line:#262a33;
+      --accent:#6ea8fe; --accent-fg:#0f1115; --code:#20242d;
+      --bad:#f87171; --bad-bg:#2a1718; --bad-fg:#f8a9a2;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:inherit; }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 16px; }
+  header.top { display:flex; align-items:center; justify-content:space-between; padding:16px 0; gap:12px; }
+  .brand { font-weight:700; text-decoration:none; letter-spacing:-.01em; }
+  .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:10px; font-weight:600; font-size:.95rem;
+         text-decoration:none; border:1px solid var(--line); background:var(--surface); color:var(--fg); cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-fg); }
+  .btn svg { width:18px; height:18px; flex:none; }
+  .hero { display:grid; grid-template-columns:1.15fr .85fr; gap:40px; align-items:center; padding:32px 0 40px; }
+  .hero h1 { font-size:clamp(2rem, 5vw, 3.1rem); line-height:1.08; letter-spacing:-.025em; margin:0 0 16px; }
+  .hero p.lead { font-size:1.15rem; color:var(--muted); margin:0 0 20px; max-width:34em; }
+  .points { list-style:none; padding:0; margin:0 0 24px; display:grid; gap:8px; }
+  .points li { display:flex; gap:10px; align-items:flex-start; }
+  .points li::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-top:.6em; flex:none; }
+  .cta { display:flex; flex-wrap:wrap; gap:10px; }
+  .phone { justify-self:center; width:min(260px, 72vw); border-radius:36px; padding:10px; background:#05060a; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+  .phone img { display:block; width:100%; height:auto; border-radius:28px; }
+  .caption { text-align:center; color:var(--muted); font-size:.8rem; margin-top:10px; }
+  .banner { background:var(--bad-bg); color:var(--bad-fg); border:1px solid var(--bad); border-radius:12px; padding:16px 18px; margin-bottom:48px; }
+  .banner strong { color:var(--bad); }
+  .banner h2 { color:var(--bad); font-size:1.1rem; margin:0 0 8px; }
+  .banner ul { margin:0; padding-left:1.1em; }
+  .banner li { margin:.3em 0; }
+  section { padding:8px 0 48px; }
+  h2 { font-size:1.6rem; letter-spacing:-.015em; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; }
+  .card p { margin:0; color:var(--muted); }
+  .step { font-size:.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  th { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+  td code, p code, li code { background:var(--code); padding:1px 6px; border-radius:6px; font-size:.9em; }
+  .table-scroll { overflow-x:auto; }
+  .flash { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .flash > *, .grid3 > *, .hero > * { min-width:0; }
+  pre { background:var(--code); border-radius:10px; padding:14px; overflow-x:auto; font-size:.85rem; margin:12px 0 0; }
+  .muted { color:var(--muted); }
+  .wiring { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .wiring img { display:block; width:100%; height:auto; }
+  details { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
+  summary { font-weight:600; cursor:pointer; }
+  details p { color:var(--muted); margin:10px 0 0; }
+  footer { border-top:1px solid var(--line); padding:24px 0 40px; color:var(--muted); font-size:.85rem; }
+  esp-web-install-button [slot="activate"] { font:inherit; }
+  @media (max-width:760px) {
+    .hero { grid-template-columns:1fr; gap:28px; padding-top:16px; }
+    .grid3, .flash { grid-template-columns:1fr; }
+    .hide-sm { display:none; }
+  }
 </style>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
 </head>
 <body>
-<header class="wrap">
-  <h1>OpenTeslaNagESP</h1>
-  <div class="tag">Suppress the Tesla Autopilot steering-wheel nag with a cheap ESP32.<br>Nag only. Open source. Honest about every risk.</div>
-  <div class="pills">
-    <span class="pill">MIT</span><span class="pill">ESP32 · TWAI</span>
-    <span class="pill">Model 3 / Y</span><span class="pill">nag only — no FSD unlock</span>
-    <span class="pill">not validated on a car</span>
-  </div>
-  <a class="btn" href="https://github.com/lapht/OpenTeslaNagESP">View on GitHub →</a>
-</header>
-
 <div class="wrap">
+  <header class="top">
+    <a class="brand" href="./">OpenTeslaNagESP</a>
+    <a class="btn" href="https://github.com/lapht/OpenTeslaNagESP">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>
+      Star on GitHub
+    </a>
+  </header>
 
-  <div class="warn">
-    <h2>⚠ Read this before anything else</h2>
-    This firmware <b>transmits on the CAN bus</b>. It is the opposite of a read-only reader.
-    <ul>
-      <li><b>It is not self-driving.</b> It removes a warning, not the need to drive. Keep your eyes on the road and hands ready — you are fully responsible.</li>
-      <li><b>It is detectable</b> by Tesla (you are transmitting), <b>can void your warranty</b>, and <b>can break local law</b>.</li>
-      <li>CAN tampering has led to <b>VIN-level bans</b> (server-side; mostly tied to FSD unlock, no confirmed nag-only case — but no guarantee).</li>
-      <li><b>It may not work</b> on cabin-camera cars (2021+) or beyond firmware 2026.14.x (injection preflight).</li>
-    </ul>
-    <p class="muted" style="margin:.5em 0 0">Full detail: <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">safety &amp; legal</a>. Use at your own risk.</p>
+  <div class="hero">
+    <div>
+      <h1>Suppress the Tesla steering nag with a cheap ESP32.</h1>
+      <p class="lead">It echoes the EPAS hands-on frame on the Party CAN, only while Autopilot asks for your hands. Nag only — no FSD unlock — and honest about every risk.</p>
+      <ul class="points">
+        <li><span><strong>Nag only.</strong> One frame, sent only when the car asks. No FSD unlock, no track mode, no other injection.</span></li>
+        <li><span><strong>It transmits on the bus.</strong> So it is detectable, and a kill switch + runtime pause keep it silent until you deliberately enable it.</span></li>
+        <li><span><strong>Open and honest.</strong> It says exactly what it does, what it can't, and that nothing is validated on a car yet.</span></li>
+      </ul>
+      <div class="cta">
+        <a class="btn primary" href="#flash">Flash from your browser</a>
+        <a class="btn" href="https://github.com/lapht/OpenTeslaNagESP">Source code</a>
+      </div>
+    </div>
+    <div>
+      <div class="phone"><img src="img/dashboard.png" width="780" height="1452" alt="The device's status page on a phone: Detector only, nag gate 'visual (asking)', target 0x370 seen, with the risk disclaimer at the top"></div>
+      <div class="caption">The page served by the device. Demo data, not from a real car.</div>
+    </div>
   </div>
 
-  <section class="status">
+  <div class="banner">
+    <h2>⚠ Read this before anything else</h2>
+    This firmware <strong>transmits on the CAN bus</strong> — it is not a passive reader.
+    <ul>
+      <li><strong>Not self-driving.</strong> It removes a warning, not the need to drive. Keep your eyes on the road and hands ready — you are fully responsible.</li>
+      <li><strong>Detectable</strong> by Tesla, <strong>can void your warranty</strong>, and <strong>can break local law</strong>.</li>
+      <li>CAN tampering has led to <strong>VIN-level bans</strong> (mostly tied to FSD unlock; no confirmed nag-only case, but no guarantee).</li>
+      <li><strong>May not work</strong> on cabin-camera cars (2021+) or beyond firmware 2026.14.x. <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">Full risks →</a></li>
+    </ul>
+  </div>
+
+  <section id="status">
     <h2>Status: early development</h2>
-    <p>The firmware builds, finds the Party CAN, confirms the gate/target frames and runs the
-    DAS-gated decision logic — but it <b>cannot suppress a nag yet</b>. The byte layout of the frame
-    it must echo (<code>0x370 EPAS3P_sysStatus</code>) is <b>not in any DBC we cite</b>, so the encoder
-    deliberately refuses to build a frame rather than invent data. Right now it is an honest
-    <b>nag/bus detector and sniffer</b>.</p>
-    <p class="muted">Follow progress on the <a href="https://github.com/lapht/OpenTeslaNagESP/milestones">milestones</a>.
-    The key blocker is sourcing the <code>0x370</code> layout from a validated capture.</p>
+    <p class="sub">It finds the Party CAN, confirms the gate/target frames and runs the DAS-gated logic — but it <strong>cannot suppress a nag yet</strong>. The byte layout of the frame it must echo (<code>0x370</code>) is not in any DBC we cite, so the encoder refuses to invent it. Today it is an honest nag/bus detector and sniffer. <a href="https://github.com/lapht/OpenTeslaNagESP/milestones">Milestones →</a></p>
   </section>
 
-  <section>
-    <h2>What it does</h2>
-    <p>It taps a Model 3/Y <b>Party CAN</b>, reads <code>DAS_status</code> to know when Autopilot is asking
-    for hands-on torque, and — only in that window — echoes a modified <code>0x370</code> frame
-    (counter + 1, a small varying torque) to keep the Autosteer nag satisfied. When the car isn't
-    asking, it sends nothing. One frame ID, gated. No FSD unlock, no track mode, no other injection —
-    on purpose: the more you inject, the more detectable and risky you are.</p>
-    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/how-the-nag-works.md">How the nag works →</a></p>
-  </section>
-
-  <section>
-    <h2>What you need</h2>
-    <div class="grid">
-      <div>
-        <ul>
-          <li>ESP32 DevKitC or ESP32-C6 DevKitC-1</li>
-          <li>SN65HVD230 transceiver (3.3 V, must transmit)</li>
-          <li>A tap onto the <b>Party CAN</b> (often X179 pin 2/3 — verify in Service Mode)</li>
-          <li>12 V→5 V supply or USB power bank</li>
-        </ul>
-        <p class="muted">The wrong bus is the #1 reason this fails: <code>0x370</code> is on the Party CAN, not the Vehicle CAN.</p>
-      </div>
-      <div><img src="img/wiring.svg" alt="Wiring: Party CAN to SN65HVD230 to ESP32 TWAI"></div>
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="sub">The EPAS reports hands-on torque in a frame the Autosteer nag logic consumes. The device echoes it — only when the car is actually asking.</p>
+    <div class="grid3">
+      <div class="card"><div class="step">1 · Gate</div><h3>Read DAS_status</h3><p>An SN65HVD230 feeds the ESP32's CAN controller (normal mode, 500 kbit/s). It decodes whether Autopilot is asking for hands-on torque.</p></div>
+      <div class="card"><div class="step">2 · Echo</div><h3>Only when asked</h3><p>In that window only, it echoes <code>0x370</code> with the counter advanced and a small, varying torque. Nag satisfied; when the car isn't asking, nothing is sent.</p></div>
+      <div class="card"><div class="step">3 · Show</div><h3>Open it on your phone</h3><p>Join the <code>OpenTeslaNag-XXXX</code> WiFi (password <code>teslanag</code>) and the page opens by itself, or go to <code>http://tesla.lan/</code>.</p></div>
     </div>
-    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/hardware.md">Hardware</a> ·
-       <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/wiring.md">Wiring</a></p>
   </section>
 
-  <section>
+  <section id="parts">
+    <h2>What you need</h2>
+    <p class="sub">Full list with notes in <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/hardware.md">docs/hardware.md</a>. The wrong bus is the #1 reason it fails.</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>Part</th><th>Search for</th><th class="hide-sm">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>ESP32 board</td><td><code>ESP32 DevKitC V4 WROOM-32</code></td><td class="hide-sm">Or <code>ESP32-C6-DevKitC-1</code>.</td></tr>
+        <tr><td>CAN transceiver</td><td><code>SN65HVD230 CAN module</code></td><td class="hide-sm">3.3 V. Must be able to <strong>transmit</strong> (unlike a listen-only reader).</td></tr>
+        <tr><td>Party CAN tap</td><td>Model 3/Y intermediate harness at <code>X179 2/3</code></td><td class="hide-sm">Verify the pin→bus map in Service Mode → CAN Port. Not the Vehicle CAN.</td></tr>
+        <tr><td>Power</td><td>USB power bank, later a <code>DC-DC buck 12V to 5V</code></td><td class="hide-sm">The tap keeps the car awake — unplug when done.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="flash">
     <h2>Flash the firmware</h2>
-    <p>Browser flashing (ESP Web Tools) will appear here once the first release is published.
-    Until then, build from source:</p>
-<pre>pip install platformio
-git clone https://github.com/lapht/OpenTeslaNagESP.git
-cd OpenTeslaNagESP
-pio run -e esp32dev -t upload
-pio run -e esp32dev -t uploadfs
-pio device monitor</pre>
-    <p>Join WiFi <code>OpenTeslaNag-XXXX</code> (password <code>teslanag</code>) and open
-    <code>http://tesla.lan/</code>. A freshly flashed device <b>does not transmit</b> until you deliberately allow it.</p>
-    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/getting-started.md">Getting started →</a></p>
+    <p class="sub">Connect the ESP32 with a USB cable and install the latest release. Works in Chrome or Edge on a computer. A freshly flashed device does not transmit until you deliberately allow it.</p>
+    <div class="flash">
+      <div class="card">
+        <h3>From the browser</h3>
+        <p id="flash-info">Checking for the latest release…</p>
+        <div id="flash-button" hidden style="margin-top:14px">
+          <esp-web-install-button manifest="firmware/manifest.json">
+            <button slot="activate" class="btn primary">Connect and install</button>
+            <span slot="unsupported">Your browser does not support Web Serial. Use Chrome or Edge on a computer, or the command line.</span>
+            <span slot="not-allowed">Browser flashing needs a secure (HTTPS) page.</span>
+          </esp-web-install-button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>From the command line</h3>
+        <p>Download the <code>.bin</code> for your board from the <a href="https://github.com/lapht/OpenTeslaNagESP/releases">releases page</a>, then:</p>
+<pre>pip install esptool
+esptool.py --chip esp32 write_flash 0x0 openteslanag-esp32dev.bin</pre>
+        <p style="margin-top:10px">To set your own WiFi password, <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/getting-started.md">build from source</a> with <code>OTN_AP_PASSWORD</code>.</p>
+      </div>
+    </div>
   </section>
 
-  <section>
+  <section id="wiring">
+    <h2>Wiring</h2>
+    <p class="sub">The frame lives on the <strong>Party CAN</strong>, typically at <code>X179 pin 2/3</code> — not the Vehicle CAN, and never the Chassis CAN. Details in <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/wiring.md">docs/wiring.md</a>.</p>
+    <div class="wiring"><img src="img/wiring.svg" alt="Wiring diagram: Party CAN to SN65HVD230 transceiver to ESP32 TWAI" loading="lazy"></div>
+  </section>
+
+  <section id="faq">
     <h2>FAQ</h2>
-    <p><b>Does it enable FSD / autonomy?</b> No. Scope is only the steering nag; nothing else is injected.</p>
-    <p><b>Will Tesla notice?</b> Possibly — you are transmitting on the bus, which is detectable. There is no silent way to transmit.</p>
-    <p><b>Will it work on my car?</b> Maybe not. Cars from ~2021 use cabin-camera monitoring that a CAN torque echo doesn't defeat, and firmware 2026.14.x+ may block engagement entirely.</p>
-    <p><b>Is it safe from bans?</b> We never claim that. See <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">safety &amp; legal</a>.</p>
-    <p><b>Can I help?</b> Yes — a <a href="https://github.com/lapht/OpenTeslaNagESP/issues/new?template=car_validation.yml">car validation report</a> is the most useful contribution.</p>
+    <details><summary>Does it enable FSD or self-driving?</summary><p>No. The scope is only the steering nag — one frame, sent only when the car asks for hands-on. Nothing else is injected, by design: the more you inject, the more detectable and risky you are.</p></details>
+    <details><summary>Will Tesla notice?</summary><p>Possibly. You are transmitting on the bus, which is detectable, and a normal-mode node even sends ACK bits it cannot turn off. There is no silent way to transmit on a CAN bus.</p></details>
+    <details><summary>Will it work on my car?</summary><p>Maybe not. From ~2021, Tesla monitors the driver with a cabin camera that a CAN torque echo does not defeat, and firmware 2026.14.x+ can block Autopilot entirely if it detects injection.</p></details>
+    <details><summary>Is it safe from bans?</summary><p>We never claim that. VIN-level bans are documented (mostly for FSD unlock). See <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">safety &amp; legal</a>.</p></details>
+    <details><summary>Can I help?</summary><p>Yes. The most useful contribution is a <a href="https://github.com/lapht/OpenTeslaNagESP/issues/new?template=car_validation.yml">car validation report</a>, and sourcing the <code>0x370</code> layout from a validated capture is the key blocker.</p></details>
   </section>
 
+  <footer>
+    Open source under the MIT license. Not affiliated with, endorsed by or connected to Tesla, Inc. Tesla, Model 3 and Model Y are trademarks of Tesla, Inc. Community reverse-engineered data, provided as is, without warranty. Transmitting on a vehicle bus carries real risk — use at your own risk.
+  </footer>
 </div>
-
-<footer class="wrap">
-  Independent project, not affiliated with Tesla, Inc. Tesla, Model 3, Model Y are trademarks of Tesla, Inc.<br>
-  Signal definitions are community reverse engineering, not official Tesla data. MIT licensed ·
-  <a href="https://github.com/lapht/OpenTeslaNagESP">GitHub</a>
-</footer>
+<script>
+  // The Pages workflow copies the latest release into firmware/. Before the first
+  // release there is no manifest, so explain that instead of showing a dead button.
+  fetch('firmware/manifest.json', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(m => {
+      const pre = m.version.includes('-');
+      document.getElementById('flash-info').textContent =
+        'Installs version ' + m.version + (pre ? ' (pre-release: nag suppression not validated on a car yet)' : '') +
+        ' for ESP32 and ESP32-C6, detected automatically. This erases the board.';
+      document.getElementById('flash-button').hidden = false;
+    })
+    .catch(() => {
+      document.getElementById('flash-info').innerHTML =
+        'No release has been published yet. Until then, build from source: see <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/getting-started.md">getting started</a>.';
+    });
+</script>
 </body>
 </html>
