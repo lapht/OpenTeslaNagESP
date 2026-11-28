@@ -2,7 +2,10 @@
 
 **Suppress the Tesla Autopilot steering-wheel nag with a cheap ESP32.** Nag only — no FSD unlock. Open source, honest about every risk.
 
+🌐 **Project site:** **https://lapht.github.io/OpenTeslaNagESP/** — overview, wiring and (from the first release) one-click browser flashing.
+
 [![build](https://github.com/lapht/OpenTeslaNagESP/actions/workflows/build.yml/badge.svg)](https://github.com/lapht/OpenTeslaNagESP/actions/workflows/build.yml)
+[![Website](https://img.shields.io/badge/website-lapht.github.io-1f6feb.svg)](https://lapht.github.io/OpenTeslaNagESP/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Status: not validated on a car](https://img.shields.io/badge/status-not%20validated%20on%20a%20car-orange.svg)](docs/validation.md)
 [![Scope: nag only](https://img.shields.io/badge/scope-nag%20only-blue.svg)](docs/how-the-nag-works.md)
@@ -38,9 +41,9 @@ The firmware taps a Model 3/Y **Party CAN** bus, reads the `DAS_status` frame to
 | `0x370` echo frame encoder | **blocked: layout not sourced** ([issue](https://github.com/lapht/OpenTeslaNagESP/issues)) |
 | Build-time kill switch + runtime pause (default off) | implemented |
 | WiFi SoftAP + mobile status page + `/api/status` JSON | implemented |
+| [Project site](https://lapht.github.io/OpenTeslaNagESP/) + browser flashing (ESP Web Tools) | site live; one-click flashing activates with the first release |
 | Automatic bus/pin detection; camera-monitoring warning | planned (v0.3) |
-| Deep sleep / 12 V management | planned (v0.4) |
-| Project site + browser flashing (ESP Web Tools) | planned (v1.0) |
+| Deep sleep / 12 V management | planned (v1.0) |
 
 ## How it works
 
