@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenTeslaNagESP</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --fg: #1a1c1e; --muted: #6b7280;
+    --line: #e3e6ea; --accent: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1114; --card:#191c20; --fg:#e8eaed; --muted:#9aa0a6;
+            --line:#2a2e33; --accent:#60a5fa; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         line-height:1.45; padding: 16px; }
+  .wrap { max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 1.15rem; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: .8rem; margin-bottom: 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px;
+          padding:16px; margin-bottom:12px; }
+  .disclaimer { border-color: var(--bad); }
+  .disclaimer b { color: var(--bad); }
+  .disclaimer p { margin:.4rem 0 0; font-size:.82rem; color:var(--muted); }
+  .state { text-align:center; }
+  .badge { display:inline-block; font-weight:700; font-size:1.05rem; padding:8px 14px;
+           border-radius:999px; border:1px solid var(--line); }
+  .state small { display:block; color:var(--muted); font-size:.78rem; margin-top:8px; }
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .muted{color:var(--muted)}
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .kv { font-size:.8rem; }
+  .kv .k { color:var(--muted); } .kv .v { font-weight:600; font-variant-numeric:tabular-nums; }
+  button { width:100%; padding:14px; font-size:1rem; font-weight:700; border-radius:12px;
+           border:1px solid var(--line); background:var(--accent); color:#fff; cursor:pointer; }
+  button[disabled] { opacity:.5; cursor:not-allowed; }
+  button.on { background:var(--bad); }
+  .foot { color:var(--muted); font-size:.72rem; text-align:center; margin-top:4px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OpenTeslaNagESP</h1>
+  <div class="sub">Steering-nag suppressor · nag only · <span id="uptime">—</span></div>
+
+  <div class="card disclaimer">
+    <b>⚠ Not self-driving. Transmitting on CAN is detectable.</b>
+    <p>You stay fully responsible, hands ready. This can void your warranty,
+    break local law and lead to VIN-level bans, and may not work on camera-monitored
+    cars (2021+) or firmware 2026.14.x+. <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">Risks →</a></p>
+  </div>
+
+  <div class="card state">
+    <span id="badge" class="badge muted">Connecting…</span>
+    <small id="stateNote"></small>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="kv"><div class="k">Nag gate (DAS_status)</div><div class="v" id="gate">—</div></div>
+      <div class="kv"><div class="k">Target 0x370 seen</div><div class="v" id="target">—</div></div>
+      <div class="kv"><div class="k">Frames received</div><div class="v" id="rx">—</div></div>
+      <div class="kv"><div class="k">Frames transmitted</div><div class="v" id="tx">—</div></div>
+      <div class="kv"><div class="k">Last frame</div><div class="v" id="last">—</div></div>
+      <div class="kv"><div class="k">Bus errors</div><div class="v" id="err">—</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button id="toggle" disabled>—</button>
+    <div class="foot" id="toggleNote">The device boots paused and never transmits until you allow it.</div>
+  </div>
+
+  <div class="foot">Values update every 2 s · <a href="/api/status">/api/status</a></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function ageStr(ms){ if(ms==null) return "never"; if(ms<1000) return ms+" ms";
+  if(ms<60000) return (ms/1000).toFixed(1)+" s"; return Math.floor(ms/60000)+" min"; }
+function upStr(ms){ const s=Math.floor(ms/1000); const h=Math.floor(s/3600),
+  m=Math.floor(s%3600/60); return h?`up ${h}h ${m}m`:`up ${m}m`; }
+
+let paused = true, canSuppress = false;
+
+function setBadge(cls, text, note){ const b=$("badge"); b.className="badge "+cls;
+  b.textContent=text; $("stateNote").textContent=note||""; }
+
+async function refresh(){
+  let d;
+  try { d = await (await fetch("/api/status",{cache:"no-store"})).json(); }
+  catch(e){ setBadge("bad","Unreachable","No answer from the device.");
+    $("toggle").disabled=true; return; }
+
+  $("uptime").textContent = upStr(d.uptime_ms);
+  paused = d.tx.paused; canSuppress = d.tx.can_suppress;
+
+  const g = d.gate;
+  $("gate").textContent = g.seen ? g.hands_on_state + (g.nag_requested?" (asking)":"") : "not seen";
+  $("gate").className = "v " + (g.nag_requested ? "warn" : "muted");
+  $("target").textContent = d.target.seen ? "yes ("+d.target.frames+")" : "no";
+  $("target").className = "v " + (d.target.seen ? "ok" : "muted");
+  $("rx").textContent = d.can.received.toLocaleString();
+  $("tx").textContent = d.can.transmitted.toLocaleString();
+  $("last").textContent = ageStr(d.can.last_frame_age_ms);
+  $("err").textContent = d.can.bus_errors;
+
+  // Overall state.
+  if(!canSuppress){
+    setBadge("muted","Detector only",
+      "This build can't suppress a nag yet (0x370 layout not sourced). It reads the bus and runs the gate logic.");
+  } else if(paused){
+    setBadge("muted","Paused","Transmission is off. Press the button to allow it when the car asks.");
+  } else if(d.tx.transmitting_now){
+    setBadge("bad","Transmitting","Echoing 0x370 because the car is asking for hands-on.");
+  } else if(g.nag_requested){
+    setBadge("warn","Armed","Car is asking; waiting to echo.");
+  } else {
+    setBadge("ok","Idle (armed)","Allowed, but the car isn't asking — nothing is being sent.");
+  }
+
+  const btn = $("toggle");
+  if(!canSuppress){ btn.disabled=true; btn.className=""; btn.textContent="Transmission unavailable";
+    $("toggleNote").textContent="Nothing to toggle: the encoder is gated until the 0x370 layout is sourced.";
+  } else {
+    btn.disabled=false;
+    btn.className = paused ? "" : "on";
+    btn.textContent = paused ? "Allow transmission" : "STOP transmitting";
+    $("toggleNote").textContent = paused
+      ? "Will echo 0x370 only while the car asks for hands-on."
+      : "Transmitting when the gate asks. Press to go silent.";
+  }
+}
+
+$("toggle").addEventListener("click", async () => {
+  $("toggle").disabled = true;
+  try { await fetch("/api/toggle",{method:"POST"}); } catch(e){}
+  refresh();
+});
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

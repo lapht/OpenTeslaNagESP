@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTeslaNagESP — honest, open-source Tesla nag suppressor</title>
+<meta name="description" content="Open-source ESP32 firmware that suppresses the Tesla Autopilot steering-wheel nag by echoing the EPAS hands-on frame on the Party CAN. Nag only, no FSD unlock. Honest about every risk: detectable, can void warranty, may not work.">
+<meta property="og:title" content="OpenTeslaNagESP">
+<meta property="og:description" content="Suppress the Tesla steering nag with a cheap ESP32. Nag only. Open source. Honest about every risk.">
+<meta property="og:type" content="website">
+<style>
+  :root{ --bg:#f5f6f8; --card:#fff; --fg:#161a1d; --muted:#5f6b76; --line:#e4e8ec;
+         --accent:#2563eb; --bad:#c0392b; --warnbg:#fff4f4; --maxw:760px; }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0e1013; --card:#181b1f; --fg:#e8eaed; --muted:#9aa4af; --line:#272c31;
+           --accent:#6ea8fe; --bad:#f87171; --warnbg:#231415; } }
+  *{box-sizing:border-box} html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 16px}
+  header{padding:40px 0 10px;text-align:center}
+  header h1{font-size:2rem;margin:.2em 0}
+  header .tag{color:var(--muted);font-size:1.05rem}
+  .pills{margin:14px 0}
+  .pill{display:inline-block;font-size:.78rem;border:1px solid var(--line);border-radius:999px;
+        padding:3px 10px;margin:2px;color:var(--muted)}
+  .warn{background:var(--warnbg);border:1px solid var(--bad);border-radius:14px;padding:16px 18px;margin:18px 0}
+  .warn h2{margin:.1em 0 .4em;color:var(--bad);font-size:1.05rem}
+  .warn ul{margin:.3em 0 0;padding-left:1.2em} .warn li{margin:.25em 0}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+  section h2{margin-top:0;font-size:1.2rem}
+  a{color:var(--accent)} code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px;font-size:.9em}
+  pre{background:rgba(127,127,127,.12);padding:12px;border-radius:10px;overflow:auto;font-size:.85rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .status{border-left:4px solid var(--bad)}
+  img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+  .btn{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:10px 16px;
+       text-decoration:none;font-weight:600}
+  footer{color:var(--muted);font-size:.8rem;text-align:center;padding:28px 0 40px}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>OpenTeslaNagESP</h1>
+  <div class="tag">Suppress the Tesla Autopilot steering-wheel nag with a cheap ESP32.<br>Nag only. Open source. Honest about every risk.</div>
+  <div class="pills">
+    <span class="pill">MIT</span><span class="pill">ESP32 · TWAI</span>
+    <span class="pill">Model 3 / Y</span><span class="pill">nag only — no FSD unlock</span>
+    <span class="pill">not validated on a car</span>
+  </div>
+  <a class="btn" href="https://github.com/lapht/OpenTeslaNagESP">View on GitHub →</a>
+</header>
+
+<div class="wrap">
+
+  <div class="warn">
+    <h2>⚠ Read this before anything else</h2>
+    This firmware <b>transmits on the CAN bus</b>. It is the opposite of a read-only reader.
+    <ul>
+      <li><b>It is not self-driving.</b> It removes a warning, not the need to drive. Keep your eyes on the road and hands ready — you are fully responsible.</li>
+      <li><b>It is detectable</b> by Tesla (you are transmitting), <b>can void your warranty</b>, and <b>can break local law</b>.</li>
+      <li>CAN tampering has led to <b>VIN-level bans</b> (server-side; mostly tied to FSD unlock, no confirmed nag-only case — but no guarantee).</li>
+      <li><b>It may not work</b> on cabin-camera cars (2021+) or beyond firmware 2026.14.x (injection preflight).</li>
+    </ul>
+    <p class="muted" style="margin:.5em 0 0">Full detail: <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">safety &amp; legal</a>. Use at your own risk.</p>
+  </div>
+
+  <section class="status">
+    <h2>Status: early development</h2>
+    <p>The firmware builds, finds the Party CAN, confirms the gate/target frames and runs the
+    DAS-gated decision logic — but it <b>cannot suppress a nag yet</b>. The byte layout of the frame
+    it must echo (<code>0x370 EPAS3P_sysStatus</code>) is <b>not in any DBC we cite</b>, so the encoder
+    deliberately refuses to build a frame rather than invent data. Right now it is an honest
+    <b>nag/bus detector and sniffer</b>.</p>
+    <p class="muted">Follow progress on the <a href="https://github.com/lapht/OpenTeslaNagESP/milestones">milestones</a>.
+    The key blocker is sourcing the <code>0x370</code> layout from a validated capture.</p>
+  </section>
+
+  <section>
+    <h2>What it does</h2>
+    <p>It taps a Model 3/Y <b>Party CAN</b>, reads <code>DAS_status</code> to know when Autopilot is asking
+    for hands-on torque, and — only in that window — echoes a modified <code>0x370</code> frame
+    (counter + 1, a small varying torque) to keep the Autosteer nag satisfied. When the car isn't
+    asking, it sends nothing. One frame ID, gated. No FSD unlock, no track mode, no other injection —
+    on purpose: the more you inject, the more detectable and risky you are.</p>
+    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/how-the-nag-works.md">How the nag works →</a></p>
+  </section>
+
+  <section>
+    <h2>What you need</h2>
+    <div class="grid">
+      <div>
+        <ul>
+          <li>ESP32 DevKitC or ESP32-C6 DevKitC-1</li>
+          <li>SN65HVD230 transceiver (3.3 V, must transmit)</li>
+          <li>A tap onto the <b>Party CAN</b> (often X179 pin 2/3 — verify in Service Mode)</li>
+          <li>12 V→5 V supply or USB power bank</li>
+        </ul>
+        <p class="muted">The wrong bus is the #1 reason this fails: <code>0x370</code> is on the Party CAN, not the Vehicle CAN.</p>
+      </div>
+      <div><img src="img/wiring.svg" alt="Wiring: Party CAN to SN65HVD230 to ESP32 TWAI"></div>
+    </div>
+    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/hardware.md">Hardware</a> ·
+       <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/wiring.md">Wiring</a></p>
+  </section>
+
+  <section>
+    <h2>Flash the firmware</h2>
+    <p>Browser flashing (ESP Web Tools) will appear here once the first release is published.
+    Until then, build from source:</p>
+<pre>pip install platformio
+git clone https://github.com/lapht/OpenTeslaNagESP.git
+cd OpenTeslaNagESP
+pio run -e esp32dev -t upload
+pio run -e esp32dev -t uploadfs
+pio device monitor</pre>
+    <p>Join WiFi <code>OpenTeslaNag-XXXX</code> (password <code>teslanag</code>) and open
+    <code>http://tesla.lan/</code>. A freshly flashed device <b>does not transmit</b> until you deliberately allow it.</p>
+    <p><a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/getting-started.md">Getting started →</a></p>
+  </section>
+
+  <section>
+    <h2>FAQ</h2>
+    <p><b>Does it enable FSD / autonomy?</b> No. Scope is only the steering nag; nothing else is injected.</p>
+    <p><b>Will Tesla notice?</b> Possibly — you are transmitting on the bus, which is detectable. There is no silent way to transmit.</p>
+    <p><b>Will it work on my car?</b> Maybe not. Cars from ~2021 use cabin-camera monitoring that a CAN torque echo doesn't defeat, and firmware 2026.14.x+ may block engagement entirely.</p>
+    <p><b>Is it safe from bans?</b> We never claim that. See <a href="https://github.com/lapht/OpenTeslaNagESP/blob/main/docs/safety-and-legal.md">safety &amp; legal</a>.</p>
+    <p><b>Can I help?</b> Yes — a <a href="https://github.com/lapht/OpenTeslaNagESP/issues/new?template=car_validation.yml">car validation report</a> is the most useful contribution.</p>
+  </section>
+
+</div>
+
+<footer class="wrap">
+  Independent project, not affiliated with Tesla, Inc. Tesla, Model 3, Model Y are trademarks of Tesla, Inc.<br>
+  Signal definitions are community reverse engineering, not official Tesla data. MIT licensed ·
+  <a href="https://github.com/lapht/OpenTeslaNagESP">GitHub</a>
+</footer>
+</body>
+</html>

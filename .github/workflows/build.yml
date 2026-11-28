@@ -1,0 +1,114 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  # Release without a terminal: Actions → build → Run workflow (on main) with a
+  # tag such as v0.1.0-alpha.1. Creates the same draft release as a tag push;
+  # the tag itself is created on main's commit when the draft is published.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v0.1.0-alpha.1"
+        required: true
+        type: string
+
+# Least privilege: the jobs only read the repo and upload build artifacts.
+permissions:
+  contents: read
+
+jobs:
+  test-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install platformio==6.2.0
+      - run: pio test -e native
+
+  build-firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [esp32dev, esp32c6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.platformio
+          key: pio-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
+      - run: pip install platformio==6.2.0 esptool==4.8.1
+      - run: pio run -e ${{ matrix.env }}
+      - run: pio run -e ${{ matrix.env }} -t buildfs
+      # One image with bootloader + partitions + app + LittleFS, flashable at 0x0
+      # (esptool or ESP Web Tools). Built on every run so a broken layout shows up in PRs.
+      - run: pio run -e ${{ matrix.env }} -t flashlayout
+      - run: python tools/merge_bin.py .pio/build/${{ matrix.env }}/flash_layout.json dist/openteslanag-${{ matrix.env }}.bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-${{ matrix.env }}
+          path: |
+            .pio/build/${{ matrix.env }}/firmware.bin
+            .pio/build/${{ matrix.env }}/littlefs.bin
+            dist/openteslanag-${{ matrix.env }}.bin
+
+  # On a v* tag, or a manual run on main with a tag: draft GitHub release with
+  # the merged images and checksums. It stays a draft until a maintainer
+  # publishes it by hand.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [test-native, build-firmware]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the draft release and upload assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: artifacts
+      - name: Collect assets and checksums
+        run: |
+          mkdir -p release
+          find artifacts -type f | sort
+          for env in esp32dev esp32c6; do
+            cp "$(find "artifacts/firmware-$env" -name "openteslanag-$env.bin")" release/
+          done
+          (cd release && sha256sum *.bin > SHA256SUMS.txt)
+          cat release/SHA256SUMS.txt
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "Invalid tag '$TAG' (expected vX.Y.Z or vX.Y.Z-suffix)"; exit 1
+          fi
+          # Publishing a draft made by a manual run creates the tag, which runs
+          # this job again: the release already exists, nothing to do.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."; exit 0
+          fi
+          # SemVer pre-release tags (v0.1.0-alpha.1) become GitHub pre-releases.
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          # A tag push must point at an existing tag; a manual run targets this commit.
+          where="--verify-tag"
+          [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && where="--target $GITHUB_SHA"
+          gh release create "$TAG" release/* $pre $where \
+            --repo "$GITHUB_REPOSITORY" --draft \
+            --title "OpenTeslaNagESP $TAG" \
+            --notes-file .github/release-notes.md

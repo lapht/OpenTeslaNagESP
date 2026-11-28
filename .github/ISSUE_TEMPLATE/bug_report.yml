@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include your VIN, raw CAN logs with identifying data, or any secret.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      placeholder: ESP32 DevKitC / ESP32-C6 DevKitC-1 / other
+  - type: input
+    id: transceiver
+    attributes:
+      label: CAN transceiver / tap point
+      placeholder: SN65HVD230 at X179 2/3 (Party CAN) / OBD-II / ...
+  - type: input
+    id: car
+    attributes:
+      label: Car and firmware (if connected to a car)
+      placeholder: Model 3 2022, firmware 2026.x
+  - type: textarea
+    id: serial
+    attributes:
+      label: Serial output
+      description: The `[can]` / `[tx]` / `[wifi]` lines. Remove anything identifying.
+      render: text
