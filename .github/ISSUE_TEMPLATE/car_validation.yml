@@ -1,0 +1,55 @@
+name: Car validation report
+description: Report what the device actually did on a real Tesla
+labels: ["validation", "needs-car"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the most valuable contribution. **Do not post your VIN** or any
+        identifying log. "Works" means you observed it; nothing is validated until
+        a report like this says so.
+  - type: input
+    id: car
+    attributes:
+      label: Car, year, firmware
+      placeholder: Model Y 2021, firmware 2026.14.1
+    validations:
+      required: true
+  - type: dropdown
+    id: monitoring
+    attributes:
+      label: Driver monitoring type (if known)
+      options:
+        - "Unknown"
+        - "Steering torque"
+        - "Cabin camera"
+        - "Both / transitional"
+  - type: input
+    id: bus
+    attributes:
+      label: Which bus / tap point did you use?
+      placeholder: Party CAN at X179 2/3, 500 kbit/s (confirmed in Service Mode)
+  - type: checkboxes
+    id: present
+    attributes:
+      label: Frames seen by the sniffer
+      options:
+        - label: "DAS_status gate frame present (0x399 or 0x39B)"
+        - label: "EPAS hands-on status frame present (0x370)"
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did the nag get suppressed?
+      options:
+        - "Not tested (detector/sniffer only)"
+        - "Yes, reliably"
+        - "Yes, but intermittently"
+        - "No change"
+        - "Autopilot refused to engage / struck out"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What you set (OTN_ flags, gate ID, source of the 0x370 layout you used), and what you saw.

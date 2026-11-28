@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement (within the nag-only scope)
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Scope is deliberately limited to the steering nag.** FSD/region unlock,
+        track mode, boost and any other injection are out of scope and will be
+        declined — keeping the scope minimal is what keeps this project honest and
+        lower-risk. Suggestions that make the nag suppression safer, better gated,
+        better documented or better validated are very welcome.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or awkward today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed change
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This stays within the nag-only scope (no new injected frames beyond 0x370, no other unlocks)
+          required: true
