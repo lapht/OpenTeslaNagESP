@@ -1,0 +1,10 @@
+.pio/
+.vscode/*
+!.vscode/extensions.json
+build/
+dist/
+*.bin
+*.elf
+__pycache__/
+.DS_Store
+logs/
