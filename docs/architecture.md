@@ -35,6 +35,7 @@ device is a detector, not a transmitter.
 | `src/nag/NagGate.h` | yes | DAS-gated transmit decision + safety stops |
 | `src/nag/OrganicTorque.h` | yes | bounded random-walk torque (deterministic per seed) |
 | `src/nag/SysStatusTx.h` | yes | `0x370` echo encoder (gated: refuses while unsourced) |
+| `src/nag/GateObserver.h` | yes | read-only watch of candidate gate IDs (0x399 / 0x39B) for diagnostics |
 | `src/nag/NagSnapshot.h` | yes | status snapshot struct for the web layer |
 | `src/net/ApCredentials*` | mixed | SoftAP SSID/password |
 | `src/web/WebUi.*` | no | SoftAP, DNS/captive portal, mDNS, HTTP API |
@@ -52,6 +53,12 @@ Pure modules have no Arduino/ESP-IDF headers and are unit-tested on the host.
   "gate": { "seen": true, "hands_on_state": "visual", "nag_requested": true,
             "frames": 1234, "last_frame_age_ms": 40 },
   "target": { "seen": false, "frames": 0, "last_frame_age_ms": null },
+  "gate_candidates": [
+    { "id": "0x399", "dbc_cited": true,  "seen": true,  "frames": 842,
+      "last_frame_age_ms": 40, "hands_on_state": "visual", "nag_requested": true },
+    { "id": "0x39B", "dbc_cited": false, "seen": false, "frames": 0,
+      "last_frame_age_ms": null, "hands_on_state": "unknown", "nag_requested": false }
+  ],
   "can": { "received": 98765, "transmitted": 0, "tx_errors": 0, "missed": 0,
            "bus_errors": 0, "last_frame_age_ms": 12 },
   "stale_ms": 3000,
@@ -62,6 +69,13 @@ Pure modules have no Arduino/ESP-IDF headers and are unit-tested on the host.
 `tx.can_suppress` is `compiled_in && layout_sourced`: the page uses it to show
 "detector only" vs "able to suppress". Ages are `null` when nothing has been
 seen. Values are demo/illustrative here, not from a real car.
+
+`gate_candidates` is a **read-only diagnostic**: the firmware watches each
+candidate `DAS_status` ID (`0x399` DBC-cited, `0x39B` the unverified HW4 variant)
+and reports whether it appears on the tapped bus and what hands-on state it
+decodes to. It does not drive transmission — the gate still uses the single
+configured `OTN_ID_DAS_STATUS`. Its purpose is to answer, on a real car, which ID
+and bus actually carry the hands-on request.
 
 ### `POST /api/toggle`
 

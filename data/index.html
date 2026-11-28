@@ -39,6 +39,10 @@
   button.on { background:var(--bad); }
   .foot { color:var(--muted); font-size:.72rem; text-align:center; margin-top:4px; }
   a { color: var(--accent); }
+  code { background: rgba(127,127,127,.18); padding: 1px 5px; border-radius: 5px; font-size: .85em; }
+  .cand { display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-top:1px solid var(--line); }
+  .cand:first-child { border-top:0; }
+  .cand .id { font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -67,6 +71,12 @@
       <div class="kv"><div class="k">Last frame</div><div class="v" id="last">—</div></div>
       <div class="kv"><div class="k">Bus errors</div><div class="v" id="err">—</div></div>
     </div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="color:var(--muted);font-size:.8rem;margin-bottom:8px">Gate candidates (which DAS_status ID is on this bus?)</div>
+    <div id="cands" class="kv muted">—</div>
+    <div class="foot" style="margin-top:8px;text-align:left">Read-only. <code>0x399</code> is DBC-cited; <code>0x39B</code> (HW4) is unverified. The one that appears and tracks the nag is your gate ID.</div>
   </div>
 
   <div class="card">
@@ -107,6 +117,18 @@ async function refresh(){
   $("tx").textContent = d.can.transmitted.toLocaleString();
   $("last").textContent = ageStr(d.can.last_frame_age_ms);
   $("err").textContent = d.can.bus_errors;
+
+  const cands = d.gate_candidates || [];
+  if(!cands.length){ $("cands").innerHTML = '<span class="muted">—</span>'; }
+  else {
+    $("cands").innerHTML = cands.map(c => {
+      const tag = c.dbc_cited ? "cited" : "unverified";
+      const st = c.seen
+        ? `<span class="${c.nag_requested?'warn':'ok'}">${c.hands_on_state}${c.nag_requested?' (asking)':''}</span> · ${c.frames}`
+        : '<span class="muted">not seen</span>';
+      return `<div class="cand"><span class="id"><code>${c.id}</code> <span class="muted" style="font-size:.78rem">${tag}</span></span><span>${st}</span></div>`;
+    }).join("");
+  }
 
   // Overall state.
   if(!canSuppress){

@@ -74,6 +74,22 @@ static void writeStatus(AsyncWebServerRequest* req) {
   tgt["frames"] = s.targetFrames;
   ageOrNull(tgt, "last_frame_age_ms", s.targetFrames, s.lastTargetAgeMs);
 
+  // Read-only diagnostic: which candidate DAS_status ID is present on the bus.
+  JsonArray cands = doc["gate_candidates"].to<JsonArray>();
+  for (uint8_t i = 0; i < s.gateCandidateCount && i < 3; i++) {
+    const auto& c = s.gateCandidates[i];
+    JsonObject o = cands.add<JsonObject>();
+    char idhex[8];
+    snprintf(idhex, sizeof(idhex), "0x%03X", (unsigned)c.id);
+    o["id"] = idhex;
+    o["dbc_cited"] = c.dbcCited;
+    o["seen"] = c.seen;
+    o["frames"] = c.frames;
+    ageOrNull(o, "last_frame_age_ms", c.frames, c.lastAgeMs);
+    o["hands_on_state"] = c.handsOnState;
+    o["nag_requested"] = c.nagRequested;
+  }
+
   JsonObject can = doc["can"].to<JsonObject>();
   can["received"] = s.can.received;
   can["transmitted"] = s.can.transmitted;

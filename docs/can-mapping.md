@@ -30,6 +30,11 @@ Decoded in `src/nag/HandsOnState.h`; the transmit gate (`src/nag/NagGate.h`)
 treats states 2,3,4,5,6,9,10 as "nag requested" and never transmits on
 `DETECTED`, `STRUCK_OUT`, `SUSPENDED` or `SNA`.
 
+To help identify the right ID/bus on a real car, `src/nag/GateObserver.h` also
+watches **both** candidate IDs (`0x399` and `0x39B`) read-only and reports, on
+`/api/status` and the status page, which one appears and what it decodes to. This
+is diagnostic only; it does not drive transmission.
+
 > **Two unconfirmed points (open issues, need a car):**
 > 1. **ID / bus.** model3dbc places `DAS_status` at **`0x399` on the
 >    ChassisBus**. The flipper-tesla-fsd reference reads **`0x39B`** for the nag
